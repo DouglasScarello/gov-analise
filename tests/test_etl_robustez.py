@@ -84,3 +84,47 @@ def test_loader_pega_o_snapshot_mais_recente(tmp_path):
         (tmp_path / f"{dia}.json").write_text("{}", encoding="utf-8")
 
     assert _ultimo_arquivo(tmp_path, "json").name == "20260815.json"
+
+
+# ── 500 em warehouse parcial (achado surgido ao RODAR, não ao ler) ──
+
+def test_tabela_nao_coletada_devolve_vazio_em_vez_de_500(tmp_path, monkeypatch):
+    """Coleta parcial é o estado normal de quem clona — não pode dar 500.
+
+    `_gravar_tabela` não cria tabela quando a fonte vem vazia (para não zerar
+    histórico se a fonte cair). Numa coleta parcial, metade das tabelas não
+    existe e a API estourava 'Catalog Error: Table ... does not exist'.
+    """
+    import duckdb
+
+    import api.db as db
+
+    banco = tmp_path / "parcial.duckdb"
+    con = duckdb.connect(str(banco))
+    con.execute("CREATE TABLE pessoas_politicas (slug VARCHAR, nome VARCHAR)")
+    con.close()
+    monkeypatch.setattr(db, "WAREHOUSE_PATH", banco)
+
+    # entidades_sancionadas é tabela conhecida do ETL, mas não foi coletada
+    assert db.query("SELECT * FROM entidades_sancionadas") == []
+
+
+def test_nome_de_tabela_desconhecido_continua_estourando(tmp_path, monkeypatch):
+    """Erro de digitação NÃO pode virar lista vazia.
+
+    Trocar um 500 barulhento por um resultado vazio mentiroso seria pior que
+    o bug original: some com o sintoma e mantém a causa.
+    """
+    import duckdb
+    import pytest as _pytest
+
+    import api.db as db
+
+    banco = tmp_path / "parcial.duckdb"
+    con = duckdb.connect(str(banco))
+    con.execute("CREATE TABLE pessoas_politicas (slug VARCHAR)")
+    con.close()
+    monkeypatch.setattr(db, "WAREHOUSE_PATH", banco)
+
+    with _pytest.raises(duckdb.CatalogException):
+        db.query("SELECT * FROM pessoas_politicaz")  # digitado errado de propósito
