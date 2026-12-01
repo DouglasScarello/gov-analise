@@ -88,20 +88,56 @@ O comentário chama de "Fallback Local Heurístico", mas não há heurística ne
 
 ---
 
-### 🟠 #3 — A fórmula de legibilidade é espanhola, não portuguesa (MÉDIO)
+### 🟠 #3 — A fórmula está certa; as faixas de interpretação é que são de outro idioma (MÉDIO)
+
+> **CORRIGIDO EM 2026-12-01, poucas horas depois de escrito.** A versão original
+> deste achado afirmava que `248.835 / 1.015 / 84.6` eram a fórmula espanhola
+> Fernández-Huerta e que o docstring mentia. **Isso estava errado, e era
+> alucinação minha** — afirmei de memória sem verificar. Duas fontes
+> independentes confirmam que esses coeficientes **são** a adaptação de Martins
+> et al. (1996) para o português brasileiro, feita no ICMC/USP São Carlos. O
+> docstring do código está correto. Deixo o erro registrado em vez de apagá-lo,
+> porque é o mesmo vício que esta auditoria cataloga nos outros achados.
 
 **Onde:** `modules/tema_miner/ai_core.py`, `calcular_indice_complexidade`
 
+A fórmula está certa:
+
 ```python
-"""Calcula o Índice de Legibilidade de Flesch adaptado para o Português."""
-flesch = 248.835 - (1.015 * asl) - (84.6 * asw)
+flesch = 248.835 - (1.015 * asl) - (84.6 * asw)   # ✅ Martins et al. (1996)
 ```
 
-Esses três coeficientes são a fórmula **Fernández-Huerta, do espanhol**. Não é "adaptado para o português" — é a fórmula espanhola aplicada a texto português sem adaptação. A adaptação para o português existe na literatura (Martins et al.) e usa outros coeficientes.
+O problema está na régua logo abaixo dela:
 
-O número sai, parece sério, e está medindo com a régua de outro idioma.
+```python
+if flesch > 75:   nivel = "Muito Fácil"
+elif flesch > 60: nivel = "Fácil"
+elif flesch > 50: nivel = "Razoável"
+elif flesch > 30: nivel = "Difícil"
+else:             nivel = "Muito Difícil (Jurídico)"
+```
 
-**Correção:** ou trocar pelos coeficientes corretos do português, ou manter e corrigir o docstring para dizer que é a fórmula espanhola usada como aproximação — e dizer por quê.
+São **5 faixas com cortes em 75/60/50/30** — a escala do Flesch **original em
+inglês**. A adaptação brasileira usa **4 faixas, com cortes em 75/50/25**:
+
+| Índice | Nível | Escolaridade |
+|---|---|---|
+| 75–100 | Fácil | 1ª a 4ª série |
+| 50–75 | Médio | 5ª a 8ª série |
+| 25–50 | Difícil | Ensino médio |
+| 0–25 | Muito difícil | Ensino superior |
+
+Ou seja: calcula com a fórmula brasileira e interpreta com a régua inglesa. Um
+texto de score 28 é rotulado "Difícil" quando pela escala brasileira é "Muito
+difícil"; um de 55 vira "Razoável" em vez de "Médio".
+
+**Ressalva de honestidade:** a referência consultada avisa que essas faixas
+"ainda não foram conferidas com o texto original de Martins et al. (1996)".
+Então a tabela acima é a melhor disponível, não verdade estabelecida — e o
+código deve dizer isso.
+
+**Correção:** adotar as 4 faixas, citar a fonte no docstring e registrar a
+incerteza sobre os cortes.
 
 ---
 
