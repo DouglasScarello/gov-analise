@@ -103,7 +103,7 @@ export default async function PoliticoPage({
         corRaca: pessoaFederal.corRaca ?? null,
         escolaridade: pessoaFederal.escolaridade ?? null,
         ocupacao: pessoaFederal.ocupacao ?? null,
-        sancoes: pessoaFederal.sancoesVinculadas,
+        sancoes: pessoaFederal.sancoesPossiveis,
         candidaturas: pessoaFederal.candidaturas,
       };
     } else {
@@ -125,7 +125,7 @@ export default async function PoliticoPage({
         corRaca: (pessoa.DS_COR_RACA as string | undefined) ?? null,
         escolaridade: (pessoa.DS_GRAU_INSTRUCAO as string | undefined) ?? null,
         ocupacao: (pessoa.DS_OCUPACAO as string | undefined) ?? null,
-        sancoes: pessoa.sancoesVinculadas,
+        sancoes: pessoa.sancoesPossiveis,
         candidaturas: pessoa.candidaturas,
       };
     }
@@ -351,13 +351,13 @@ export default async function PoliticoPage({
       {federal && pessoaFederal && (
         <section className="mt-8">
           <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-neutral-500">
-            Contratos vinculados ao nome
+            Contratos com fornecedor de mesmo nome
           </h2>
-          {pessoaFederal.contratosVinculados.length === 0 ? (
+          {pessoaFederal.contratosPossiveis.length === 0 ? (
             <p className="text-sm text-neutral-500">Nenhum contrato encontrado com esse nome.</p>
           ) : (
             <ul className="divide-y divide-neutral-200 rounded-xl border border-neutral-200 dark:divide-neutral-800 dark:border-neutral-800">
-              {pessoaFederal.contratosVinculados.map((c, i) => (
+              {pessoaFederal.contratosPossiveis.map((c, i) => (
                 <li key={c.id ?? i}>
                   <Link
                     href={c.id ? `/contratos/${c.id}` : "#"}

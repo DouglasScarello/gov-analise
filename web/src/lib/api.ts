@@ -59,8 +59,14 @@ export type PessoaDetalhe = Pessoa & {
   corRaca?: string | null;
   escolaridade?: string | null;
   ocupacao?: string | null;
-  sancoesVinculadas: Sancao[];
-  contratosVinculados: Contrato[];
+  // "Possíveis", não "Vinculadas": o cruzamento é por nome normalizado, e não
+  // existe CPF comparável entre TSE e Portal da Transparência. 101 candidatos
+  // do TSE 2024 se chamam "JOSE CARLOS DA SILVA" — homônimo exato é
+  // indistinguível. `sancoesCriterio` traz a ressalva para exibir ao usuário.
+  sancoesPossiveis: Sancao[];
+  sancoesCriterio: string;
+  contratosPossiveis: Contrato[];
+  contratosCriterio: string;
   votacoesRecentes: Votacao[];
   legislaturasCamara: LegislaturaCamara[];
   legislaturasSenado: LegislaturaSenado[];
@@ -129,7 +135,9 @@ export type PoliticoCargo = {
 
 export type PoliticoCargoDetalhe = Record<string, unknown> & {
   nivel: Nivel;
-  sancoesVinculadas: Sancao[];
+  // ver comentário em PessoaDetalhe sobre "Possíveis" vs "Vinculadas"
+  sancoesPossiveis: Sancao[];
+  sancoesCriterio: string;
   candidaturas: Candidatura[];
 };
 

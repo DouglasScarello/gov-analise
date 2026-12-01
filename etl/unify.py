@@ -12,6 +12,15 @@ import pandas as pd
 from .utils import normalizar_nome
 
 
+def _coluna_texto_vazia(ref: pd.DataFrame) -> pd.Series:
+    """Coluna toda nula, mas tipada como texto.
+
+    Coluna nula sem tipo é inferida como INTEGER pelo DuckDB, e comparar
+    INTEGER com texto estoura ConversionException em tempo de query.
+    """
+    return pd.Series(pd.NA, index=ref.index, dtype="string")
+
+
 def unificar_pessoas_politicas(deputados: pd.DataFrame, senadores: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por político (câmara e/ou senado), casando por nome normalizado."""
     dep = pd.DataFrame()
@@ -111,6 +120,22 @@ def unificar_contratos_publicos(compras: pd.DataFrame, transparencia: pd.DataFra
             "valor": compras["valorTotalHomologado"].fillna(compras["valorTotalEstimado"]),
             "data": compras["dataPublicacaoPncp"],
             "situacao": compras["situacaoCompraNomePncp"],
+            # O PNCP não traz fornecedor na listagem de contratações, mas as
+            # colunas precisam existir: os dois ramos desta união TÊM que
+            # declarar o mesmo conjunto. Senão o schema de contratos_publicos
+            # muda conforme quais fontes foram coletadas, e uma query que
+            # funciona num ambiente estoura "Binder Error: Referenced column
+            # not found" em outro. Aconteceu de verdade em 2026-12-01, com só
+            # o compras coletado.
+            #
+            # dtype="string" é obrigatório, não estilo: coluna totalmente nula
+            # criada com None puro (ou dtype=object) é inferida pelo DuckDB
+            # como INTEGER, e aí comparar com texto dá
+            # "Conversion Error: Could not convert string ... to INT32".
+            # Medido: None->INTEGER, object->INTEGER, string->VARCHAR.
+            "fornecedorNome": _coluna_texto_vazia(compras),
+            "fornecedorDocumento": _coluna_texto_vazia(compras),
+            "fornecedorNomeNormalizado": _coluna_texto_vazia(compras),
         }))
 
     if not transparencia.empty:

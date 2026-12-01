@@ -128,3 +128,47 @@ def test_nome_de_tabela_desconhecido_continua_estourando(tmp_path, monkeypatch):
 
     with _pytest.raises(duckdb.CatalogException):
         db.query("SELECT * FROM pessoas_politicaz")  # digitado errado de propósito
+
+
+# ── schema estável da união de contratos ─────────────────────────────
+
+CONTRATO_COLUNAS = {
+    "fonte", "orgaoNome", "orgaoDocumento", "uf", "objeto", "modalidade",
+    "valor", "data", "situacao",
+    "fornecedorNome", "fornecedorDocumento", "fornecedorNomeNormalizado",
+}
+
+
+def _compras_minimo():
+    return pd.DataFrame([{
+        "orgaoEntidadeRazaoSocial": "MUNICIPIO X", "orgaoEntidadeCnpjDigitos": "1",
+        "unidadeOrgaoUfSigla": "SC", "objetoCompra": "obra", "modalidadeNome": "Pregão",
+        "valorTotalHomologado": 10.0, "valorTotalEstimado": 9.0,
+        "dataPublicacaoPncp": pd.Timestamp("2026-01-01"), "situacaoCompraNomePncp": "ok",
+    }])
+
+
+def _transparencia_minimo():
+    return pd.DataFrame([{
+        "orgaoNome": "ORGAO Y", "objeto": "servico", "valorFinalCompra": 20.0,
+        "valorInicialCompra": 19.0, "dataAssinatura": pd.Timestamp("2026-02-01"),
+        "situacaoContrato": "ativo", "fornecedorNome": "EMPRESA Z",
+        "fornecedorDocumentoDigitos": "2",
+    }])
+
+
+def test_schema_de_contratos_nao_depende_de_quais_fontes_foram_coletadas():
+    """Os dois ramos da união têm que declarar as MESMAS colunas.
+
+    Com só o compras coletado, contratos_publicos saía sem nenhuma coluna de
+    fornecedor, e a query da API estourava 'Binder Error: Referenced column
+    "fornecedorNomeNormalizado" not found'. Schema que muda conforme a coleta
+    faz uma query funcionar num ambiente e quebrar em outro.
+    """
+    so_compras = unify.unificar_contratos_publicos(_compras_minimo(), pd.DataFrame())
+    so_transp = unify.unificar_contratos_publicos(pd.DataFrame(), _transparencia_minimo())
+    ambos = unify.unificar_contratos_publicos(_compras_minimo(), _transparencia_minimo())
+
+    for nome, df in [("só compras", so_compras), ("só transparência", so_transp), ("ambos", ambos)]:
+        faltando = CONTRATO_COLUNAS - set(df.columns)
+        assert not faltando, f"{nome}: faltam colunas {faltando}"
