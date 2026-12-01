@@ -6,6 +6,21 @@ import { listarSeriesEconomicas, listarIndicadoresUf } from "@/lib/api";
 // Revalidate a cada 0 segundos (SSR dinâmico, sem cache)
 export const revalidate = 0;
 
+// Os três estados possíveis de um indicador. Sem este tipo, o TypeScript
+// alarga `{ status: "bom" }` para `{ status: string }` por inferência, e
+// `string` não pode indexar um objeto de chaves fixas — era o que quebrava
+// `npm run build` desde 2026-07-24 (AUDITORIA_2026-12-01.md).
+type StatusIndicador = "bom" | "neutro" | "ruim";
+
+const STATUS_VALIDOS: readonly StatusIndicador[] = ["bom", "neutro", "ruim"];
+
+/** Estreita um status vindo da config para o tipo; cai em "neutro" se vier algo fora. */
+function normalizarStatus(valor: unknown): StatusIndicador {
+  return STATUS_VALIDOS.includes(valor as StatusIndicador)
+    ? (valor as StatusIndicador)
+    : "neutro";
+}
+
 // Configuração de indicadores com explicação em linguagem leiga
 const INDICADORES = {
   selic_meta: {
@@ -261,21 +276,22 @@ export default async function IndicadorPage({ params }: { params: Promise<{ indi
   }
 
   const valorAtual = dados.length > 0 ? dados[dados.length - 1].valor : 0;
-  const interpretacao = config.interpretacao ? config.interpretacao(valorAtual, dados) : { status: "neutro", msg: "" };
+  const bruto = config.interpretacao ? config.interpretacao(valorAtual, dados) : { status: "neutro", msg: "" };
+  const interpretacao = { status: normalizarStatus(bruto.status), msg: bruto.msg };
 
-  const statusColors = {
+  const statusColors: Record<StatusIndicador, string> = {
     bom: "bg-green-50 border-green-200 dark:bg-green-950 dark:border-green-800",
     neutro: "bg-yellow-50 border-yellow-200 dark:bg-yellow-950 dark:border-yellow-800",
     ruim: "bg-red-50 border-red-200 dark:bg-red-950 dark:border-red-800",
   };
 
-  const statusTextColors = {
+  const statusTextColors: Record<StatusIndicador, string> = {
     bom: "text-green-900 dark:text-green-200",
     neutro: "text-yellow-900 dark:text-yellow-200",
     ruim: "text-red-900 dark:text-red-200",
   };
 
-  const statusBadgeColors = {
+  const statusBadgeColors: Record<StatusIndicador, string> = {
     bom: "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200",
     neutro: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200",
     ruim: "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200",
