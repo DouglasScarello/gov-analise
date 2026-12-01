@@ -1,212 +1,145 @@
-# 🏛️ Câmara Analytics
-
-<div align="center">
+# 🏛️ gov-analise
 
 ![Python](https://img.shields.io/badge/python-3.12+-blue.svg)
-![Poetry](https://img.shields.io/badge/package%20manager-poetry-blueviolet.svg)
+![FastAPI](https://img.shields.io/badge/API-FastAPI-009688.svg)
+![DuckDB](https://img.shields.io/badge/warehouse-DuckDB-FFF000.svg)
+![Next.js](https://img.shields.io/badge/frontend-Next.js%2016-black.svg)
+![Streamlit](https://img.shields.io/badge/dashboard%20legado-Streamlit-ff4b4b.svg)
 ![License](https://img.shields.io/badge/license-MIT-green.svg)
-![Streamlit](https://img.shields.io/badge/frontend-streamlit-ff4b4b.svg)
 
-**Sistema Modular de Análise de Dados da Câmara dos Deputados do Brasil**
-
-Dashboard interativo e conjunto de ferramentas para analisar dados públicos da Câmara dos Deputados, consumindo a [API de Dados Abertos](https://dadosabertos.camara.leg.br) em tempo real.
-
-</div>
+Plataforma de dados públicos do governo brasileiro. Coleta, limpa e cruza **11 fontes oficiais**
+num warehouse DuckDB único, servido por uma API FastAPI e consumido por um frontend Next.js.
 
 ---
 
-## 📸 Visão Geral
+## ⚠️ Estado do projeto — leia antes de clonar
 
-O projeto é composto por **5 módulos independentes**, cada um com uma responsabilidade específica:
+Este é um projeto de estudo em desenvolvimento, não um produto. O que é verdade hoje:
 
-| Módulo | Tipo | Descrição |
-|--------|------|-----------|
-| `parlamentar_dashboard` | 🌐 Web App | Dashboard Streamlit com análise individual de deputados |
-| `tracker_gastos` | 🐍 Script | Download e análise local das despesas CEAP em CSV/Parquet |
-| `network_analyst` | 🐍 Script | Geração de grafos de redes políticas via frentes parlamentares |
-| `legis_notifier` | 🤖 Bot | Monitoramento de proposições legislativas com alertas via Telegram |
-| `tema_miner` | 🐍 Script | Mineração de temas em ementas legislativas com NLP |
+| | |
+|---|---|
+| **Pipeline de ETL** | ✅ funciona de ponta a ponta |
+| **API FastAPI** | ✅ 9 routers, ~20 endpoints, sobe e responde |
+| **Frontend Next.js** | ✅ busca única e perfil de político |
+| **Dashboard Streamlit** | ✅ funciona — é o módulo original, anterior à API |
+| **Testes automatizados** | ❌ **não existem.** Zero cobertura, em nenhuma camada |
+| **Rodar logo após o clone** | ❌ **não dá** — ver abaixo |
+
+**Por que não dá pra só clonar e rodar:** `data/raw/`, `data/warehouse/` e `data/cache/` são
+gitignored porque são regeneráveis e um dos arquivos passa de 200 MB, acima do limite do GitHub.
+Para ter o warehouse você precisa rodar os coletores primeiro, e algumas fontes (TSE, DataJud)
+levam bastante tempo. Não é um `docker compose up`.
 
 ---
 
-## 🚀 Início Rápido
+## 🧱 Arquitetura
 
-### Pré-requisitos
-
-- Python **3.12+**
-- [Poetry](https://python-poetry.org/docs/#installation) (gerenciador de dependências)
-
-### Instalação
-
-```bash
-# 1. Clone o repositório
-git clone https://github.com/FuriaLLMs/camara-analytics.git
-cd camara-analytics
-
-# 2. Instale as dependências
-poetry install
-
-# 3. Ative o ambiente virtual
-poetry shell
+```
+  11 fontes oficiais
+         │
+         ▼
+  modules/<fonte>_tracker/          config.py · extractor.py · collector.py
+         │
+         ▼
+  data/raw/<fonte>/<recurso>/<YYYYMMDD>.json|.parquet      (gitignored)
+         │
+         ├─ etl/loaders.py          carrega o snapshot mais recente
+         ├─ etl/clean.py            um limpar_<fonte>_<recurso> por fonte
+         ├─ etl/unify.py            cruza fontes: pessoas, sanções, contratos, TSE
+         └─ etl/build_warehouse.py  orquestra e grava
+         │
+         ▼
+  data/warehouse/camara_analytics.duckdb
+         │
+         ├──────────────┬──────────────────────┐
+         ▼              ▼                      ▼
+   api/ (FastAPI)   web/ (Next.js 16)   modules/parlamentar_dashboard/
+   conexão por       App Router,          (Streamlit — módulo original,
+   requisição,       React 19             anterior à API, ainda funciona)
+   read-only
 ```
 
-### Rodando o Dashboard
+---
 
+## 🔌 Fontes coletadas
+
+Cada módulo em `modules/` segue o mesmo padrão `config.py` / `extractor.py` / `collector.py`:
+
+| Módulo | Fonte | O que traz |
+|---|---|---|
+| `camara_tracker` | Câmara dos Deputados | Snapshot dos deputados |
+| `senado_tracker` | Senado Federal | Senadores, processos, votações |
+| `tse_tracker` | TSE (CKAN) | Candidatos por ano de eleição (1994–2022 gerais, 1996–2024 municipais) |
+| `bacen_tracker` | Banco Central (SGS) | Séries econômicas (Selic, IPCA, câmbio) |
+| `siconfi_tracker` | SICONFI / Tesouro | Entes federativos e DCA (balanço) |
+| `ibge_tracker` | IBGE | População estimada, PIB por UF |
+| `compras_tracker` | Compras.gov.br (PNCP) | Contratações públicas |
+| `datajud_tracker` | CNJ DataJud | Processos (STJ, TST, TRF1, TJSP, TJRJ, TJMG) |
+| `transparencia_tracker` | Portal da Transparência | CEIS, CNEP, contratos, órgãos SIAFI |
+| `municipal_tracker` | TSE (municipal) | Eleições municipais |
+| `legis_notifier` | Câmara | Monitor de proposições com alerta por Telegram |
+
+Mais os módulos de análise: `network_analyst` (grafos de frentes parlamentares),
+`tema_miner` (classificação de ementas) e `tracker_gastos` (despesas CEAP).
+
+---
+
+## 🚀 Rodar
+
+```bash
+git clone https://github.com/DouglasScarello/gov-analise.git
+cd gov-analise
+poetry install
+```
+
+**1. Coletar (necessário na primeira vez — demorado):**
+```bash
+poetry run python -m modules.camara_tracker.collector
+poetry run python -m modules.senado_tracker.collector
+# ... um por fonte desejada
+```
+
+**2. Montar o warehouse:**
+```bash
+poetry run python -m etl.build_warehouse
+```
+
+**3. Subir a API** — docs interativas em `http://localhost:8000/docs`:
+```bash
+poetry run uvicorn api.main:app --reload
+```
+
+**4. Frontend Next.js:**
+```bash
+cd web && npm install && npm run dev
+```
+
+**Dashboard Streamlit** (não depende do warehouse, consome a API da Câmara ao vivo):
 ```bash
 poetry run streamlit run modules/parlamentar_dashboard/app.py
 ```
 
-Acesse em: **http://localhost:8501**
+> ⚠️ `web/AGENTS.md` avisa: o projeto usa **Next.js 16**, que tem breaking changes em relação ao
+> que a maioria dos modelos de linguagem tem no treino. Ler `node_modules/next/dist/docs/` antes
+> de mexer no frontend.
 
 ---
 
-## 🌐 Dashboard Parlamentar (`parlamentar_dashboard`)
+## 🌐 API
 
-O módulo principal — uma aplicação web completa para analisar o perfil e a atuação de qualquer um dos **513 deputados federais**.
+9 routers, 30 endpoints. Uma conexão DuckDB read-only por requisição.
 
-### Funcionalidades
-
-#### Aba 👥 Deputados
-- Lista completa dos 513 deputados com paginação automática
-- Filtros por **Estado (UF)** e **Partido**
-- Métricas: total de deputados, número de partidos, estados representados
-- **Tabela interativa** com nome, partido, UF e e-mail
-- **Gráfico donut** com distribuição de deputados por partido
-
-#### Aba 🔍 Análise Individual
-Selecione qualquer deputado e visualize:
-
-| Sub-aba | O que mostra |
-|---------|--------------|
-| 💰 Despesas CEAP | Treemap colorido por categoria de gasto + tabela detalhada |
-| 🎙️ Discursos | Histórico mensal de discursos em plenário |
-| 📅 Eventos | Distribuição de participações por tipo de sessão |
-| 🏛️ Órgãos | Comissões e órgãos dos quais o deputado é membro |
-| 🏳️ Frentes | Frentes parlamentares das quais participa |
-
-**6 métricas de atividade:** Gasto CEAP total · Notas fiscais · Discursos · Eventos · Comissões · Frentes
-
----
-
-## 💰 Tracker de Gastos (`tracker_gastos`)
-
-Script para download batch das despesas CEAP de todos os deputados.
-
-```bash
-poetry run python -m modules.tracker_gastos.main
-```
-
-- Exporta dados em `.csv` e `.parquet`
-- Calcula totais por deputado, partido e tipo de despesa
-- Gera relatório resumido em texto
-
-**Saída:** `outputs/despesas_YYYY.csv`
-
----
-
-## 🕸️ Network Analyst (`network_analyst`)
-
-Analisa redes de influência política a partir de frentes parlamentares compartilhadas.
-
-```bash
-poetry run python -m modules.network_analyst.main
-```
-
-- Cria grafo de co-participação em frentes parlamentares
-- Detecta comunidades políticas automaticamente
-- Exporta visualização interativa em HTML
-
-**Saída:** `outputs/rede_politica.html`
-
----
-
-## 🤖 Legis Notifier (`legis_notifier`)
-
-Bot que monitora novas proposições legislativas e envia alertas via **Telegram**.
-
-### Configuração
-
-O bot utiliza variáveis de ambiente geridas pelo `python-dotenv`.
-
-1. Obtenha um token com o [@BotFather](https://t.me/botfather).
-2. Obtenha seu Chat ID (pode usar o [@userinfobot](https://t.me/userinfobot)).
-
-```bash
-# Copie o arquivo de configuração
-cp modules/legis_notifier/.env.example modules/legis_notifier/.env
-
-# Edite o arquivo .env com suas credenciais:
-TELEGRAM_TOKEN=seu_token_aqui
-TELEGRAM_CHAT_ID=seu_chat_id_aqui
-```
-
-```bash
-# Execute o monitor
-poetry run python -m modules.legis_notifier.main
-```
-
----
-
-## 🔍 Tema Miner (`tema_miner`)
-
-Classifica automaticamente o tema de proposições legislativas usando NLP.
-
-```bash
-poetry run python -m modules.tema_miner.main
-```
-
-- Busca proposições recentes na API
-- Limpa e normaliza o texto das ementas
-- Classifica por área temática (saúde, educação, economia, etc.)
-- Gera gráficos de distribuição de temas
-
-**Saída:** `outputs/temas_YYYY-MM-DD.csv`
-
----
-
-## 📁 Estrutura do Projeto
-
-```
-camara-analytics/
-│
-├── modules/
-│   ├── parlamentar_dashboard/   # Dashboard Streamlit
-│   ├── tracker_gastos/          # Extração de despesas CEAP
-│   ├── network_analyst/         # Análise de grafos/redes
-│   ├── legis_notifier/          # Monitoramento e bot Telegram
-│   └── tema_miner/              # Classificação NLP de temas
-│
-├── outputs/                     # Arquivos gerados (gitignored)
-├── pyproject.toml               # Configuração Poetry
-└── README.md
-```
-
----
-
-## 🛠️ Tecnologias
-
-- **Interface:** [Streamlit](https://streamlit.io/)
-- **Visualização:** [Plotly](https://plotly.com/python/), [NetworkX](https://networkx.org/)
-- **Dados:** [Pandas](https://pandas.pydata.org/)
-- **Comunicação:** [Requests](https://requests.readthedocs.io/), [Python Telegram Bot](https://python-telegram-bot.org/)
-
----
-
-## 🤝 Contribuição
-
-Contribuições são muito bem-vindas!
-
-1. Fork o projeto
-2. Crie uma branch para sua feature (`git checkout -b feature/nova-feature`)
-3. Commit suas mudanças (`git commit -m 'Add: nova feature'`)
-4. Push para a branch (`git push origin feature/nova-feature`)
-5. Abra um Pull Request
-
----
-
-## 🔌 Fonte de Dados
-
-Além da **API de Dados Abertos da Câmara dos Deputados** ([swagger/api.html](https://dadosabertos.camara.leg.br/swagger/api.html)), o projeto também coleta dados do Senado Federal, Banco Central (SGS), SICONFI, IBGE, TSE (`dadosabertos.tse.jus.br`), Compras.gov.br, CNJ (DataJud) e Portal da Transparência.
+| Rota | Entrega |
+|---|---|
+| `GET /busca` | Busca única entre pessoas, órgãos e empresas |
+| `GET /pessoas` · `/pessoas/{slug}` | Listagem e perfil consolidado de político |
+| `GET /cargos/politicos` · `/cargos/tipos` · `/cargos/anos` | Cargos unificados federal / estadual / municipal |
+| `GET /municipais/politicos` · `/municipais/municipios` | Recorte municipal (TSE) |
+| `GET /economia/series` · `/indicadores/uf` | Séries do Bacen e indicadores por UF |
+| `GET /financas/entes` · `/financas/balanco` | SICONFI |
+| `GET /judicial/processos` · `/judicial/tribunais` | CNJ DataJud |
+| `GET /legislativo/senado/votacoes` · `/legislativo/senado/processos` | Senado |
+| `GET /contratos` · `/sancoes` · `/orgaos` · `/proposicoes` | Transparência, PNCP e Câmara |
 
 ---
 
@@ -246,10 +179,7 @@ para não serem confundidas com bugs:
 
 ## 📄 Licença
 
-Distribuído sob a licença MIT. Veja `LICENSE` para mais informações (uso educacional e de pesquisa).
+MIT — ver [`LICENSE`](LICENSE). Uso educacional e de pesquisa.
 
----
-
-<div align="center">
-  Desenvolvido com ❤️ usando dados públicos da Câmara dos Deputados do Brasil
-</div>
+Os dados são públicos e pertencem às respectivas fontes oficiais; este projeto apenas os coleta e
+cruza. Cada fonte tem seus próprios termos de uso.
