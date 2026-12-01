@@ -35,7 +35,7 @@ Os 12 achados abaixo são de outra natureza: **viés de medição, chave de cruz
 | 7 | `_ultimo_arquivo` pegava `_meta.json` | ✅ corrigido |
 | 8 | `nivel` inválido virava 500 | ✅ corrigido — agora 422 |
 | 9 | `except:` nu | ✅ corrigido |
-| 10 | IBGE inacessível | ⏸️ **não conclusivo** — precisa de teste de outra rede |
+| 10 | IBGE inacessível | ✅ **resolvido** — era endpoint `/localidades`, não a rede; código já estava certo |
 | 11 | Comentário desatualizado | ✅ corrigido |
 | 12 | `Google Gemini.pdf` versionado | ✅ destrackeado |
 
@@ -46,6 +46,28 @@ Os 12 achados abaixo são de outra natureza: **viés de medição, chave de cruz
 - `grpcio 1.78.1`, puxado por essa mesma cadeia, está **yanked** no PyPI.
 - `package-lock.json` do `web/` está **dessincronizado**: `npm ci` recusa instalar. Quem clona e segue o caminho reproduzível não consegue.
 - O projeto não tinha **nenhuma** infraestrutura de teste. Agora tem 23 testes, com fixtures capturadas de API real.
+
+**Evidência em dado real (warehouse montado em 2026-12-01 com 463.935 candidatos do TSE 2024):**
+
+O achado #1 deixou de ser hipotético. Numa amostra de **200 nomes**, o
+`ILIKE '%nome%'` antigo produziria **4 atribuições erradas**:
+
+| Nome do político | Sanção que seria atribuída a ele |
+|---|---|
+| `RAQUEL DA SILVA` | `VALQUIRIA RAQUEL DA SILVA CARVALHO` |
+| `TELMA DA SILVA` | `MARIA TELMA DA SILVA RODRIGUES` |
+| `MAGNO DE SOUZA` | `EDINELSON MAGNO DE SOUZA` |
+| `JOSE CANDIDO` | `JOSE CANDIDO LACERDA` |
+
+~2% de taxa de erro numa amostra pequena, sobre uma base de 463 mil pessoas.
+
+**E o limite que sobra, medido:** mesmo com igualdade exata de nome
+normalizado, **101 candidatos distintos** se chamam `JOSE CARLOS DA SILVA`
+(75 se chamam `JOSE CARLOS DOS SANTOS`, 70 `JOAO BATISTA DA SILVA`). Esses
+são indistinguíveis sem CPF — é precisamente por isso que o campo virou
+`sancoesPossiveis` com `sancoesCriterio`. A correção levou o cruzamento de
+*catastroficamente errado* para *honestamente limitado*; ela não o tornou
+correto, porque o dado público não permite.
 
 **O que NÃO era bug, e ficou intacto:** `busca.py` e `sancoes.py` usam `ILIKE '%x%'` porque o usuário digitou um fragmento e quer busca parcial; `orgaos.py` casa em `orgaoSancionador`, o órgão que *aplicou* a sanção. `ILIKE` é correto para buscar e errado para vincular.
 
@@ -272,6 +294,35 @@ except:
 
 ---
 
+### ✅ #10 — RESOLVIDO: é um endpoint do IBGE, não a rede
+
+> **Fechado em 2026-12-01, rodando o coletor com dado real.** A hipótese
+> original (abaixo) estava errada: o IBGE **não** está inacessível.
+
+O coletor rodou e trouxe **540 indicadores por UF** e **40 pontos de PIB
+nacional**. Só o recurso `estados` falhou, e o próprio código reportou
+honestamente: *"Catálogo de estados indisponível no momento"*.
+
+Teste direto, no **mesmo host**:
+
+| Caminho | Resultado |
+|---|---|
+| `/api/v3/agregados/...` | responde em **0,2 s** |
+| `/api/v3/localidades/estados` | **timeout em 25 s** |
+
+Host idêntico, um caminho responde e o outro não — logo não é bloqueio de
+rede, não é país, não é User-Agent (testei com o do projeto e com o de
+navegador). É o endpoint `/localidades/` do IBGE que está fora do ar.
+
+**O código está correto** e degrada com mensagem clara. Nada a corrigir.
+
+**Lição:** a medição de manhã (curl isolado) produziu a hipótese errada porque
+testei só o endpoint quebrado e generalizei para o host. Rodar o coletor
+inteiro, que exercita três recursos, mostrou a diferença.
+
+<details>
+<summary>Hipótese original, mantida por honestidade</summary>
+
 ### ℹ️ #10 — IBGE inacessível desta máquina (INFORMATIVO, não conclusivo)
 
 `servicodados.ibge.gov.br` deu timeout e `www.ibge.gov.br` deu **HTTP 403**. O DNS resolve normalmente (Cloudflare, `104.18.2.213`). Testei com o User-Agent do projeto e com User-Agent de navegador: os dois falham igual, então **não é o User-Agent**.
@@ -279,6 +330,8 @@ except:
 **Não é possível concluir que o coletor está quebrado.** Daqui não dá para distinguir três hipóteses: o IBGE bloqueia esta rede, o IBGE está fora do ar, ou o código está errado. Falha de medição pode ser culpa do instrumento.
 
 **Próximo passo:** testar de outra rede antes de mexer em `modules/ibge_tracker/`.
+
+</details>
 
 ---
 
