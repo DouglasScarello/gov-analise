@@ -8,6 +8,7 @@ Uso: poetry run python -m etl.build_warehouse
 
 import logging
 import time
+from datetime import datetime, timezone
 
 import duckdb
 import pandas as pd
@@ -33,7 +34,7 @@ ANOS_ELEICAO_MUNICIPAL = [1996, 2000, 2004, 2008, 2012, 2016, 2020]
 
 log = logging.getLogger(__name__)
 
-# (fonte, recurso, tipo_arquivo, função_de_limpeza) -> nome da tabela staging
+# (fonte, recurso, função_de_limpeza) -> vira a tabela stg_<fonte>_<recurso>
 FONTES_JSON = [
     ("camara", "deputados", clean.limpar_camara_deputados),
     ("camara", "legislaturas", clean.limpar_camara_legislaturas),
@@ -65,10 +66,36 @@ FONTES_PARQUET = [
 ]
 
 
-def _gravar_tabela(con: duckdb.DuckDBPyConnection, nome: str, df: pd.DataFrame) -> int:
+def _gravar_tabela(
+    con: duckdb.DuckDBPyConnection,
+    nome: str,
+    df: pd.DataFrame,
+    procedencia: dict | None = None,
+) -> int:
+    """Grava a tabela com duas colunas de auditoria: de onde o dado veio e de quando.
+
+    Sem elas o warehouse fica sem lastro temporal, e isso se combina mal com
+    uma decisão que, isolada, é boa: quando uma fonte falha, a tabela antiga é
+    preservada em vez de zerada (ver refresh.py). O efeito combinado era um
+    banco onde dado de hoje e de três meses atrás conviviam sem nada que os
+    distinguisse. Ver AUDITORIA_2026-12-01.md #6.
+
+    A procedência é capturada do DataFrame BRUTO, em build(), e passada aqui
+    de propósito: `df.attrs` do pandas sobrevive a `.copy()` e a seleção de
+    coluna, mas NÃO sobrevive a `pd.DataFrame({...})` — e metade das funções
+    de clean.py constrói DataFrame novo assim. Depender de attrs faria a
+    procedência sumir em algumas fontes e não em outras, calado.
+    """
     if df.empty:
-        log.warning(f"[etl] {nome}: sem dados, tabela não criada")
+        log.warning(f"[etl] {nome}: sem dados, tabela não criada (dado anterior preservado)")
         return 0
+
+    df = df.copy()
+    proc = procedencia or {}
+    df["_coletado_em"] = proc.get("coletado_em")
+    df["_snapshot_arquivo"] = proc.get("snapshot_arquivo")
+    df["_gravado_em"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+
     con.register("tmp_df", df)
     con.execute(f"CREATE OR REPLACE TABLE {nome} AS SELECT * FROM tmp_df")
     con.unregister("tmp_df")
@@ -83,16 +110,18 @@ def build() -> dict:
 
     for fonte, recurso, limpar in FONTES_JSON:
         bruto = carregar_recurso_json(fonte, recurso)
+        procedencia = dict(bruto.attrs)  # capturado ANTES do clean, ver _gravar_tabela
         limpo = limpar(bruto)
         nome_tabela = f"stg_{fonte}_{recurso}"
-        resultado[nome_tabela] = _gravar_tabela(con, nome_tabela, limpo)
+        resultado[nome_tabela] = _gravar_tabela(con, nome_tabela, limpo, procedencia)
         staging[f"{fonte}_{recurso}"] = limpo
 
     for fonte, recurso, limpar in FONTES_PARQUET:
         bruto = carregar_recurso_parquet(fonte, recurso)
+        procedencia = dict(bruto.attrs)
         limpo = limpar(bruto)
         nome_tabela = f"stg_{fonte}_{recurso}"
-        resultado[nome_tabela] = _gravar_tabela(con, nome_tabela, limpo)
+        resultado[nome_tabela] = _gravar_tabela(con, nome_tabela, limpo, procedencia)
         staging[f"{fonte}_{recurso}"] = limpo
 
     # ── Tabelas unificadas ──────────────────────────────────────

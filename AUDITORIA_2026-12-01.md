@@ -22,6 +22,33 @@ Os 12 achados abaixo são de outra natureza: **viés de medição, chave de cruz
 | Baixo | 3 |
 | Informativo | 3 |
 
+## Situação em 2026-12-01 (fim do dia)
+
+| # | Achado | Estado |
+|---|---|---|
+| 1 | Sanção/contrato por substring de nome | ✅ **corrigido** — eram 4 ocorrências, não 1 |
+| 2 | Sentimento constante sem chave de API | ✅ corrigido |
+| 3 | Faixas de interpretação inglesas | ✅ corrigido — **e o achado original estava errado**, ver nota |
+| 4 | Contador de sílabas enviesado | ✅ corrigido — erro medido caiu de +6 para −1 |
+| 5 | Slug sem unicidade | ✅ corrigido |
+| 6 | Warehouse sem procedência | ✅ corrigido — colunas `_coletado_em`, `_snapshot_arquivo`, `_gravado_em` |
+| 7 | `_ultimo_arquivo` pegava `_meta.json` | ✅ corrigido |
+| 8 | `nivel` inválido virava 500 | ✅ corrigido — agora 422 |
+| 9 | `except:` nu | ✅ corrigido |
+| 10 | IBGE inacessível | ⏸️ **não conclusivo** — precisa de teste de outra rede |
+| 11 | Comentário desatualizado | ✅ corrigido |
+| 12 | `Google Gemini.pdf` versionado | ✅ destrackeado |
+
+**Achados novos, surgidos durante a correção:**
+
+- O achado #1 tinha **4 ocorrências**, não 1: três de sanção (`cargos.py`, `pessoas.py`, `municipais.py`) e uma de **contrato público** em `pessoas.py` que a leitura não pegou. Esta última é pior: afirma que um político é fornecedor do poder público.
+- `google-generativeai` emite aviso de que **todo o suporte acabou**; o caminho atual é `google-genai`.
+- `grpcio 1.78.1`, puxado por essa mesma cadeia, está **yanked** no PyPI.
+- `package-lock.json` do `web/` está **dessincronizado**: `npm ci` recusa instalar. Quem clona e segue o caminho reproduzível não consegue.
+- O projeto não tinha **nenhuma** infraestrutura de teste. Agora tem 23 testes, com fixtures capturadas de API real.
+
+**O que NÃO era bug, e ficou intacto:** `busca.py` e `sancoes.py` usam `ILIKE '%x%'` porque o usuário digitou um fragmento e quer busca parcial; `orgaos.py` casa em `orgaoSancionador`, o órgão que *aplicou* a sanção. `ILIKE` é correto para buscar e errado para vincular.
+
 ---
 
 ## O que foi verificado e está correto

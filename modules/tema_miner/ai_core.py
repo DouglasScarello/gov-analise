@@ -25,7 +25,10 @@ def load_persistent_cache() -> Dict:
     if CACHE_FILE.exists():
         try:
             return json.loads(CACHE_FILE.read_text(encoding="utf-8"))
-        except:
+        except (OSError, json.JSONDecodeError):
+            # `except:` nu capturava BaseException, o que inclui
+            # KeyboardInterrupt e SystemExit: Ctrl+C durante a leitura do
+            # cache era silenciosamente engolido. Ver AUDITORIA #9.
             return {}
     return {}
 

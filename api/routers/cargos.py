@@ -171,7 +171,14 @@ def _listar_tse(
     limit: int,
     offset: int,
 ) -> dict:
-    cfg = NIVEIS[nivel]
+    # NIVEIS[nivel] direto levantava KeyError, que o FastAPI converte em 500.
+    # Nível inválido é erro do cliente, não falha do servidor. Ver AUDITORIA #8.
+    cfg = NIVEIS.get(nivel)
+    if cfg is None:
+        raise HTTPException(
+            status_code=422,
+            detail="nivel deve ser: nacional, estadual ou municipal",
+        )
     condicoes = [ELEITO]
     params: list = []
 

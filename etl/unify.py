@@ -51,7 +51,21 @@ def unificar_pessoas_politicas(deputados: pd.DataFrame, senadores: pd.DataFrame)
         else ("Câmara" if pd.notna(r.get("camaraId")) else "Senado"),
         axis=1,
     )
-    out["slug"] = out["nome_normalizado"].str.lower().str.replace(" ", "-", regex=False)
+    # Slug: dois políticos com o mesmo nome normalizado gerariam a mesma URL, e
+    # `/pessoas/{slug}` devolve só a primeira linha — o homônimo ficaria
+    # inalcançável pela API, calado. Em caso de colisão, desempata com o id da
+    # casa. Ver AUDITORIA_2026-12-01.md #5.
+    base = out["nome_normalizado"].str.lower().str.replace(" ", "-", regex=False)
+    colisao = base.duplicated(keep=False)
+    desempate = (
+        out.get("camaraId", pd.Series(index=out.index, dtype="object"))
+        .fillna(out.get("senadoId", pd.Series(index=out.index, dtype="object")))
+        .astype("object")
+    )
+    out["slug"] = base.where(
+        ~colisao,
+        base + "-" + desempate.map(lambda v: "" if pd.isna(v) else str(int(float(v)))),
+    )
     return out.reset_index(drop=True)
 
 

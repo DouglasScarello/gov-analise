@@ -1,0 +1,86 @@
+"""
+Regressão dos achados #5, #6 e #7 da AUDITORIA_2026-12-01.md.
+"""
+
+import json
+
+import pandas as pd
+
+from etl import unify
+from etl.build_warehouse import _gravar_tabela
+from etl.loaders import _ultimo_arquivo
+
+
+# ── #5: slug único ───────────────────────────────────────────────────
+
+def _deputado(id_, nome):
+    return {
+        "id": id_, "nome": nome, "nome_normalizado": nome.upper(),
+        "siglaPartido": "XX", "siglaUf": "SC", "urlFoto": None,
+    }
+
+
+def test_homonimos_nao_compartilham_slug():
+    """Dois políticos de mesmo nome não podem gerar a mesma URL.
+
+    `/pessoas/{slug}` usa query_one: com slug repetido, o segundo homônimo
+    fica inalcançável pela API — some sem erro, que é o pior modo de falhar.
+    """
+    deps = pd.DataFrame([_deputado(1, "Joao Silva"), _deputado(2, "Joao Silva")])
+    out = unify.unificar_pessoas_politicas(deps, pd.DataFrame())
+
+    assert out["slug"].is_unique, f"Slugs repetidos: {out['slug'].tolist()}"
+
+
+def test_slug_continua_limpo_quando_nao_ha_colisao():
+    """O desempate só entra em caso de colisão — nome único mantém slug legível."""
+    deps = pd.DataFrame([_deputado(1, "Joao Silva"), _deputado(2, "Maria Souza")])
+    out = unify.unificar_pessoas_politicas(deps, pd.DataFrame())
+
+    assert set(out["slug"]) == {"joao-silva", "maria-souza"}
+
+
+# ── #6: procedência ──────────────────────────────────────────────────
+
+def test_tabela_carrega_de_onde_e_de_quando_veio(tmp_path):
+    """Sem coluna de auditoria, dado de hoje e de 3 meses atrás ficam iguais.
+
+    Isso importa porque quando uma fonte falha a tabela antiga é PRESERVADA
+    (decisão deliberada do refresh.py). Sem carimbo, ninguém sabe qual é qual.
+    """
+    import duckdb
+
+    con = duckdb.connect(str(tmp_path / "t.duckdb"))
+    df = pd.DataFrame([{"id": 1, "nome": "X"}])
+    procedencia = {"coletado_em": "2026-11-30T10:00:00", "snapshot_arquivo": "/raw/camara/20261130.json"}
+
+    _gravar_tabela(con, "stg_teste", df, procedencia)
+    linha = con.execute("SELECT * FROM stg_teste").fetchdf().iloc[0]
+    con.close()
+
+    assert linha["_coletado_em"] == "2026-11-30T10:00:00"
+    assert linha["_snapshot_arquivo"].endswith("20261130.json")
+    assert linha["_gravado_em"], "Falta o carimbo de quando o warehouse foi montado"
+
+
+# ── #7: glob do snapshot ─────────────────────────────────────────────
+
+def test_loader_ignora_arquivo_de_metadados(tmp_path):
+    """'20260815_meta.json' ordena DEPOIS de '20260815.json' ('.'=0x2E < '_'=0x5F).
+
+    Com glob '*.json' e [-1], o loader devolvia o metadado no lugar do dado.
+    """
+    (tmp_path / "20260815.json").write_text(json.dumps({"dados": [1]}), encoding="utf-8")
+    (tmp_path / "20260815_meta.json").write_text(json.dumps({"linhas": 1}), encoding="utf-8")
+
+    escolhido = _ultimo_arquivo(tmp_path, "json")
+    assert escolhido is not None
+    assert escolhido.name == "20260815.json", f"Pegou {escolhido.name}"
+
+
+def test_loader_pega_o_snapshot_mais_recente(tmp_path):
+    """A correção não pode ter quebrado o comportamento normal."""
+    for dia in ("20260101", "20260815", "20260704"):
+        (tmp_path / f"{dia}.json").write_text("{}", encoding="utf-8")
+
+    assert _ultimo_arquivo(tmp_path, "json").name == "20260815.json"

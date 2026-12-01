@@ -17,10 +17,18 @@ from .config import RAW_DATA_ROOT
 
 
 def _ultimo_arquivo(diretorio: Path, extensao: str) -> Optional[Path]:
-    """Retorna o arquivo mais recente (por nome, formato YYYYMMDD) de uma extensão."""
+    """Retorna o snapshot mais recente (nome no formato YYYYMMDD) de uma extensão.
+
+    O glob é restrito a 8 dígitos de propósito. Com `*.json` solto, numa pasta
+    de recurso Parquet (que grava `<data>.parquet` + `<data>_meta.json`) a
+    ordenação alfabética colocaria o metadado por último — "20260815.json" vem
+    antes de "20260815_meta.json" porque '.' (0x2E) precede '_' (0x5F) — e
+    `[-1]` devolveria o arquivo de metadados no lugar do dado.
+    Ver AUDITORIA_2026-12-01.md #7.
+    """
     if not diretorio.exists():
         return None
-    arquivos = sorted(diretorio.glob(f"*.{extensao}"))
+    arquivos = sorted(diretorio.glob(f"[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9].{extensao}"))
     return arquivos[-1] if arquivos else None
 
 
