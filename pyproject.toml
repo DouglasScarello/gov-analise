@@ -7,13 +7,13 @@ readme = "README.md"
 packages = [{include = "modules"}]
 
 [tool.poetry.dependencies]
-python = "^3.10"
+python = "^3.12"
 requests = "^2.31.0"
 pandas = "^2.1.0"
 networkx = "^3.2.0"
 matplotlib = "^3.8.0"
 python-telegram-bot = "^20.7"
-streamlit = "^1.29.0"
+streamlit = "^1.67"
 plotly = "^5.18.0"
 wordcloud = "^1.9.2"
 nltk = "^3.8.1"

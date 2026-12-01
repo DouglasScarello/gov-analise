@@ -176,7 +176,11 @@ def test_paginate_respeita_o_teto_de_paginas():
 # app.py — fumaça com o AppTest oficial do Streamlit
 # ─────────────────────────────────────────────────────────────────────
 
-APP = "modules/parlamentar_dashboard/app.py"
+# Caminho ABSOLUTO de propósito. O Streamlit 1.68 mudou como resolve caminho
+# relativo no AppTest — antes era contra o diretório de trabalho, agora é
+# contra o arquivo que chama `from_file()`, o que transformava
+# "modules/..." em "tests/modules/...". Absoluto não depende da semântica.
+APP = str(Path(__file__).resolve().parent.parent / "modules" / "parlamentar_dashboard" / "app.py")
 
 
 def test_app_tem_sintaxe_valida():
