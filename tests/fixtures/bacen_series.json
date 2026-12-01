@@ -1,0 +1,21 @@
+{
+  "_meta": {
+    "origem": "https://api.bcb.gov.br/dados/serie/bcdata.sgs.432/dados?formato=json&dataInicial=01/11/2026",
+    "capturado_em": "2026-12-01",
+    "nota": "resposta REAL capturada da API, truncada"
+  },
+  "dados": [
+    {
+      "data": "01/11/2026",
+      "valor": "13.75"
+    },
+    {
+      "data": "02/11/2026",
+      "valor": "13.75"
+    },
+    {
+      "data": "03/11/2026",
+      "valor": "13.75"
+    }
+  ]
+}

@@ -6,7 +6,9 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..db import CONTRATO_HASH_ID, paginar, query, query_one
+from ..db import (CONTRATOS_CRITERIO, CONTRATO_HASH_ID, SANCOES_CRITERIO,
+                   contratos_candidatos, paginar, query, query_one,
+                   sancoes_candidatas)
 
 router = APIRouter(prefix="/pessoas", tags=["pessoas"])
 
@@ -74,17 +76,9 @@ def detalhe_pessoa(slug: str):
         [nome_normalizado, nome_normalizado, cargo_tse],
     )
 
-    # Sanções e contratos vinculados por nome (melhor cruzamento disponível hoje —
-    # não há CPF público em comum entre as fontes federais e o TSE municipal).
-    sancoes = query(
-        "SELECT * FROM entidades_sancionadas WHERE sancionadoNome ILIKE ? LIMIT 20",
-        [f"%{pessoa['nome']}%"],
-    )
-    contratos = query(
-        f"SELECT *, {CONTRATO_HASH_ID} FROM contratos_publicos WHERE fornecedorNome ILIKE ? "
-        "ORDER BY data DESC LIMIT 20",
-        [f"%{pessoa['nome']}%"],
-    )
+    # Sanções candidatas por nome normalizado exato — ver db.sancoes_candidatas.
+    sancoes = sancoes_candidatas(pessoa.get("nome_normalizado"))
+    contratos = contratos_candidatos(pessoa.get("nome_normalizado"), CONTRATO_HASH_ID)
     votacoes = []
     if pessoa.get("senadoId"):
         votacoes = query(
@@ -143,8 +137,10 @@ def detalhe_pessoa(slug: str):
     return {
         **pessoa,
         **(bio or {}),
-        "sancoesVinculadas": sancoes,
-        "contratosVinculados": contratos,
+        "sancoesPossiveis": sancoes,
+        "sancoesCriterio": SANCOES_CRITERIO,
+        "contratosPossiveis": contratos,
+        "contratosCriterio": CONTRATOS_CRITERIO,
         "votacoesRecentes": votacoes,
         "legislaturasCamara": legislaturas_camara,
         "legislaturasSenado": legislaturas_senado,

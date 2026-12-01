@@ -25,6 +25,34 @@ CONTRATO_HASH_ID = (
 )
 
 
+SANCOES_CRITERIO = (
+    "Cruzamento por nome completo normalizado (maiúsculas, sem acento). "
+    "Não há CPF comparável entre as bases do TSE e do Portal da Transparência "
+    "— o CPF vem mascarado no dado público do TSE. Portanto estas sanções são "
+    "CANDIDATAS, não vínculos confirmados: homônimos exatos aparecem aqui."
+)
+
+
+def sancoes_candidatas(nome_normalizado: str | None) -> list[dict]:
+    """Sanções cujo nome normalizado é IGUAL ao da pessoa.
+
+    Era `sancionadoNome ILIKE '%<nome>%'` em quatro routers — casamento por
+    substring, que fazia "ANA SILVA" casar com "MARIANA SILVA" e atribuía a
+    sanção de uma à outra (AUDITORIA_2026-12-01.md #1).
+
+    Igualdade em nome normalizado ainda deixa passar homônimo exato, que é
+    limite do dado e não do código: não existe identificador comum entre TSE e
+    Portal da Transparência. Por isso toda resposta que usa esta função
+    precisa devolver `sancoesCriterio` junto, declarando a ressalva.
+    """
+    if not nome_normalizado:
+        return []
+    return query(
+        "SELECT * FROM entidades_sancionadas WHERE sancionadoNomeNormalizado = ? LIMIT 20",
+        [nome_normalizado],
+    )
+
+
 def get_connection() -> duckdb.DuckDBPyConnection:
     if not WAREHOUSE_PATH.exists():
         raise FileNotFoundError(
@@ -72,3 +100,28 @@ def paginar(select: str, from_where: str, order_by: str, params: list, limit: in
     total_row = query_one(f"SELECT COUNT(*) AS total {from_where}", params)
     total = total_row["total"] if total_row else 0
     return {"items": itens, "total": total, "limit": limit, "offset": offset}
+
+
+CONTRATOS_CRITERIO = (
+    "Cruzamento por nome de fornecedor normalizado, igualdade exata. Não há "
+    "CPF/CNPJ comparável entre o cadastro do TSE e o de contratos, então estes "
+    "contratos são CANDIDATOS: homônimo exato aparece aqui, e um contrato de "
+    "pessoa jurídica com nome parecido NÃO aparece (é o lado seguro do erro)."
+)
+
+
+def contratos_candidatos(nome_normalizado: str | None, hash_id: str) -> list[dict]:
+    """Contratos cujo nome de fornecedor normalizado é IGUAL ao da pessoa.
+
+    Era `fornecedorNome ILIKE '%<nome>%'` em pessoas.py — afirmava que um
+    político é fornecedor de contrato público com base em substring de nome.
+    Mesma classe do achado #1 e consequência pior: a acusação implícita é de
+    contratar com o poder público.
+    """
+    if not nome_normalizado:
+        return []
+    return query(
+        f"SELECT *, {hash_id} FROM contratos_publicos "
+        "WHERE fornecedorNomeNormalizado = ? ORDER BY data DESC LIMIT 20",
+        [nome_normalizado],
+    )

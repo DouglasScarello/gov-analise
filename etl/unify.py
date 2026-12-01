@@ -9,6 +9,8 @@ fontes do governo brasileiro, então essa é a melhor chave possível hoje.
 
 import pandas as pd
 
+from .utils import normalizar_nome
+
 
 def unificar_pessoas_politicas(deputados: pd.DataFrame, senadores: pd.DataFrame) -> pd.DataFrame:
     """Uma linha por político (câmara e/ou senado), casando por nome normalizado."""
@@ -110,6 +112,10 @@ def unificar_contratos_publicos(compras: pd.DataFrame, transparencia: pd.DataFra
             "situacao": transparencia["situacaoContrato"],
             "fornecedorNome": transparencia["fornecedorNome"],
             "fornecedorDocumento": transparencia["fornecedorDocumentoDigitos"],
+            # Mesma razão da chave em entidades_sancionadas: sem ela, ligar
+            # contrato a pessoa vira ILIKE '%nome%' e atribui o contrato de
+            # "MARIANA SILVA" a "ANA SILVA". Ver AUDITORIA_2026-12-01.md #1.
+            "fornecedorNomeNormalizado": transparencia["fornecedorNome"].map(normalizar_nome),
         }))
 
     if not partes:

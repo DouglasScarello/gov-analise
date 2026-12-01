@@ -11,7 +11,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..db import query, query_one
+from ..db import SANCOES_CRITERIO, query, query_one, sancoes_candidatas
 
 router = APIRouter(prefix="/municipais", tags=["municipais"])
 
@@ -64,11 +64,12 @@ def detalhe_politico_municipal(sq_candidato: str):
     if not pessoa:
         raise HTTPException(status_code=404, detail="Candidato não encontrado")
 
-    sancoes = query(
-        "SELECT * FROM entidades_sancionadas WHERE sancionadoNome ILIKE ? LIMIT 20",
-        [f"%{pessoa['NM_CANDIDATO']}%"],
-    )
-    return {**pessoa, "sancoesVinculadas": sancoes}
+    sancoes = sancoes_candidatas(pessoa.get("nome_normalizado"))
+    return {
+        **pessoa,
+        "sancoesPossiveis": sancoes,
+        "sancoesCriterio": SANCOES_CRITERIO,
+    }
 
 
 @router.get("/municipios")

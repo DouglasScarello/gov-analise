@@ -26,7 +26,7 @@ from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Query
 
-from ..db import paginar, query, query_one
+from ..db import SANCOES_CRITERIO, paginar, query, query_one, sancoes_candidatas
 
 router = APIRouter(prefix="/cargos", tags=["cargos"])
 
@@ -245,11 +245,13 @@ def detalhe_politico(nivel: str, id: str):
         pessoa = query_one("SELECT * FROM pessoas_politicas WHERE slug = ?", [id])
         if not pessoa:
             raise HTTPException(status_code=404, detail="Político não encontrado")
-        sancoes = query(
-            "SELECT * FROM entidades_sancionadas WHERE sancionadoNome ILIKE ? LIMIT 20",
-            [f"%{pessoa['nome']}%"],
-        )
-        return {**pessoa, "nivel": "federal", "sancoesVinculadas": sancoes}
+        sancoes = sancoes_candidatas(pessoa.get("nome_normalizado"))
+        return {
+            **pessoa,
+            "nivel": "federal",
+            "sancoesPossiveis": sancoes,
+            "sancoesCriterio": SANCOES_CRITERIO,
+        }
 
     if nivel in NIVEIS:
         cfg = NIVEIS[nivel]
@@ -279,10 +281,7 @@ def detalhe_politico(nivel: str, id: str):
         )
         if not pessoa:
             raise HTTPException(status_code=404, detail="Político não encontrado")
-        sancoes = query(
-            "SELECT * FROM entidades_sancionadas WHERE sancionadoNome ILIKE ? LIMIT 20",
-            [f"%{pessoa['NM_CANDIDATO']}%"],
-        )
+        sancoes = sancoes_candidatas(pessoa.get("nome_normalizado"))
         candidaturas = query(
             "SELECT ANO_ELEICAO AS ano, DS_CARGO AS cargo, SG_UF AS uf, NM_UE AS municipio, "
             "SG_PARTIDO AS partido, DS_SIT_TOT_TURNO AS situacao "
@@ -302,7 +301,8 @@ def detalhe_politico(nivel: str, id: str):
         return {
             **pessoa,
             "nivel": nivel,
-            "sancoesVinculadas": sancoes,
+            "sancoesPossiveis": sancoes,
+            "sancoesCriterio": SANCOES_CRITERIO,
             "candidaturas": candidaturas,
         }
 

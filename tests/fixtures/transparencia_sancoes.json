@@ -1,0 +1,40 @@
+{
+  "_meta": {
+    "origem": "https://api.portaldatransparencia.gov.br/api-de-dados/ceis",
+    "capturado_em": null,
+    "nota": "FIXTURE MONTADA À MÃO, nao capturada. A API do Portal da Transparencia exige a chave PORTAL_TRANSPARENCIA_API_KEY, que nao esta disponivel neste ambiente. A forma dos campos segue exatamente o que limpar_transparencia_sancoes() consome em etl/clean.py. Quando houver chave, substituir por captura real.",
+    "nomes_escolhidos": "ANA SILVA e MARIANA SILVA existem de proposito: 'ANA SILVA' e substring de 'MARIANA SILVA', que e o caso que o cruzamento por ILIKE %nome% erra."
+  },
+  "dados": [
+    {
+      "id": 1001,
+      "sancionado": { "nome": "MARIANA SILVA", "codigoFormatado": "123.456.789-00" },
+      "tipoSancao": { "descricaoResumida": "Inidoneidade" },
+      "orgaoSancionador": { "nome": "CGU" },
+      "fonteSancao": { "nomeExibicao": "CEIS" },
+      "dataInicioSancao": "01/03/2024",
+      "dataFimSancao": "01/03/2027",
+      "valorMulta": 15000.0
+    },
+    {
+      "id": 1002,
+      "sancionado": { "nome": "ANA SILVA", "codigoFormatado": "987.654.321-00" },
+      "tipoSancao": { "descricaoResumida": "Suspensao" },
+      "orgaoSancionador": { "nome": "CGU" },
+      "fonteSancao": { "nomeExibicao": "CEIS" },
+      "dataInicioSancao": "10/05/2025",
+      "dataFimSancao": "10/05/2026",
+      "valorMulta": 2000.0
+    },
+    {
+      "id": 1003,
+      "sancionado": { "nome": "CONSTRUTORA HORIZONTE LTDA", "codigoFormatado": "11.222.333/0001-44" },
+      "tipoSancao": { "descricaoResumida": "Impedimento" },
+      "orgaoSancionador": { "nome": "TCU" },
+      "fonteSancao": { "nomeExibicao": "CNEP" },
+      "dataInicioSancao": "15/01/2023",
+      "dataFimSancao": "15/01/2028",
+      "valorMulta": 450000.0
+    }
+  ]
+}

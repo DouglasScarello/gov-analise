@@ -255,6 +255,11 @@ def limpar_transparencia_sancoes(df: pd.DataFrame) -> pd.DataFrame:
         "valorMulta": pd.to_numeric(df["valorMulta"], errors="coerce") if "valorMulta" in df.columns else None,
     })
     out["sancionadoDocumentoDigitos"] = out["sancionadoDocumento"].map(somente_digitos)
+    # Chave de cruzamento com pessoas_politicas. Sem ela, o único jeito de
+    # ligar sanção a político seria comparar o nome cru — e comparação de nome
+    # cru acaba virando ILIKE '%nome%', que casa por substring e atribui a
+    # sanção de "MARIANA SILVA" a "ANA SILVA" (ver AUDITORIA_2026-12-01.md #1).
+    out["sancionadoNomeNormalizado"] = out["sancionadoNome"].map(normalizar_nome)
     return out
 
 
