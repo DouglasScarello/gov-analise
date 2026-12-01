@@ -1,20 +1,33 @@
 # v4.2.0 - Blindagem Total (Cache Persistente + Fallback Heurístico)
+import json
+import logging
 import os
 import re
-import json
 import nltk
 import streamlit as st
-import google.generativeai as genai
+from google import genai
 from dotenv import load_dotenv
 from typing import Dict, List, Optional
 from pathlib import Path
 
 # Carregar variáveis de ambiente
+log = logging.getLogger(__name__)
+
 load_dotenv()
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
-if GOOGLE_API_KEY:
-    genai.configure(api_key=GOOGLE_API_KEY)
+# SDK: `google-genai`, não `google-generativeai`.
+#
+# O pacote antigo foi descontinuado e emitia, a cada import, um aviso dizendo
+# que todo o suporte havia acabado. Ele também arrastava `grpcio 1.78.1`, que
+# está marcado como YANKED no PyPI (o mantenedor o retirou por causar outage).
+#
+# A mudança de arquitetura: o SDK antigo tinha um objeto `GenerativeModel`
+# com estado, criado por chamada; o novo tem um `Client` único que carrega só
+# a autenticação, e o modelo vai como parâmetro de cada requisição. Por isso o
+# cliente é montado uma vez aqui e reaproveitado.
+MODELO = "gemini-2.0-flash"
+_cliente = genai.Client(api_key=GOOGLE_API_KEY) if GOOGLE_API_KEY else None
 
 # Configuração de Cache Persistente
 CACHE_DIR = Path(__file__).parent.parent.parent / "data" / "cache"
@@ -58,23 +71,25 @@ class AICore:
                 return full_cache[cache_key]
 
         # 2. Se não tem chave ou não está no cache, tentar API
-        if not GOOGLE_API_KEY:
-            return None # Sinaliza que precisa de fallback
+        if _cliente is None:
+            return None  # sem chave: quem chama decide o que exibir
 
         try:
-            model = genai.GenerativeModel('gemini-2.0-flash')
-            response = model.generate_content(prompt)
-            result = response.text.strip()
-            
+            resposta = _cliente.models.generate_content(model=MODELO, contents=prompt)
+            resultado = (resposta.text or "").strip()
+
             # 3. Salvar no Cache se funcionou
-            if cache_key and result:
+            if cache_key and resultado:
                 full_cache = load_persistent_cache()
-                full_cache[cache_key] = result
+                full_cache[cache_key] = resultado
                 save_persistent_cache(full_cache)
-                
-            return result
+
+            return resultado or None
         except Exception as e:
-            # Bug Hunt: 429 ou qualquer erro -> Sinaliza para Fallback
+            # Qualquer falha da API (429, rede, cota) cai aqui. O log importa:
+            # sem ele, indisponibilidade da API e ausência de chave viravam o
+            # mesmo silêncio, e era impossível saber qual dos dois aconteceu.
+            log.warning("[tema_miner] chamada ao Gemini falhou: %s", e)
             return None
 
     @staticmethod
