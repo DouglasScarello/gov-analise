@@ -19,11 +19,29 @@ Este é um projeto de estudo em desenvolvimento, não um produto. O que é verda
 | | |
 |---|---|
 | **Pipeline de ETL** | ✅ funciona de ponta a ponta |
-| **API FastAPI** | ✅ 9 routers, ~20 endpoints, sobe e responde |
+| **API FastAPI** | ✅ 9 routers, 31 endpoints, sobe e responde |
 | **Frontend Next.js** | ✅ busca única e perfil de político |
-| **Dashboard Streamlit** | ✅ funciona — é o módulo original, anterior à API |
-| **Testes automatizados** | ❌ **não existem.** Zero cobertura, em nenhuma camada |
+| **Dashboard Streamlit** | ⚠️ funciona, mas é o único sem **nenhuma** cobertura de teste (2.778 linhas) |
+| **Testes automatizados** | ✅ 32 testes (`poetry run pytest`) — ETL, API e contrato com o frontend |
 | **Rodar logo após o clone** | ❌ **não dá** — ver abaixo |
+
+### Auditoria de 2026-12-01
+
+O código passou por uma leitura linha a linha, registrada em
+[`AUDITORIA_2026-12-01.md`](AUDITORIA_2026-12-01.md). Vale ler antes de confiar em qualquer
+número que este projeto exibe. Os dois achados que mudam como o dado deve ser interpretado:
+
+- **Sanções e contratos são CANDIDATOS, não vínculos confirmados.** O cruzamento com político é
+  por nome normalizado, porque não existe CPF comparável entre as bases — o TSE mascara o CPF no
+  dado público. Medido na base real: **101 candidatos do TSE 2024 se chamam "JOSE CARLOS DA
+  SILVA"**. Por isso os campos se chamam `sancoesPossiveis`/`contratosPossiveis` e vêm
+  acompanhados de `sancoesCriterio`/`contratosCriterio`, que trazem a ressalva por escrito.
+  Até 2026-12-01 o cruzamento era por **substring**, e atribuía a sanção de "MARIANA SILVA" a
+  "ANA SILVA" — corrigido.
+- **O índice de legibilidade é aproximação, não medida.** Usa a adaptação de Flesch para o
+  português de Martins et al. (1996), e o contador de sílabas é por regra, sem dicionário: erra
+  em palavras onde ditongo e hiato só se distinguem pela tônica (`ra-í-nha`). O limite está
+  documentado no código e travado por teste.
 
 **Por que não dá pra só clonar e rodar:** `data/raw/`, `data/warehouse/` e `data/cache/` são
 gitignored porque são regeneráveis e um dos arquivos passa de 200 MB, acima do limite do GitHub.
@@ -114,6 +132,12 @@ poetry run uvicorn api.main:app --reload
 cd web && npm install && npm run dev
 ```
 
+**Rodar os testes** (não precisa de warehouse nem de coleta — monta um banco de ensaio
+a partir de fixtures, sendo algumas respostas reais capturadas das APIs oficiais):
+```bash
+poetry run pytest
+```
+
 **Dashboard Streamlit** (não depende do warehouse, consome a API da Câmara ao vivo):
 ```bash
 poetry run streamlit run modules/parlamentar_dashboard/app.py
@@ -127,7 +151,7 @@ poetry run streamlit run modules/parlamentar_dashboard/app.py
 
 ## 🌐 API
 
-9 routers, 30 endpoints. Uma conexão DuckDB read-only por requisição.
+9 routers, 31 endpoints. Uma conexão DuckDB read-only por requisição.
 
 | Rota | Entrega |
 |---|---|
