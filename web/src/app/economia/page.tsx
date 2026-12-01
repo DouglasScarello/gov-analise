@@ -2,7 +2,7 @@ import Link from "next/link";
 import SerieLineChart from "@/components/charts/SerieLineChart";
 import StatTile from "@/components/charts/StatTile";
 import UfBarChart from "@/components/charts/UfBarChart";
-import { listarIndicadoresUf, listarSeriesEconomicas } from "@/lib/api";
+import { listarIndicadoresUf, listarSeriesEconomicas , type IndicadorUf } from "@/lib/api";
 import { SIGLA_POR_ESTADO } from "@/lib/estados";
 
 // Revalidate a cada 0 segundos (SSR dinâmico, sem cache)
@@ -42,7 +42,7 @@ export default async function EconomiaPage() {
   const series = SERIES_CONFIG.map((config, i) => {
     const raw = seriesRaw[i] || [];
     const reversed = [...raw].reverse();
-    const pontos = reversed.map((p: any) => ({ data: p.data, valor: p.valor }));
+    const pontos = reversed.map((p) => ({ data: p.data, valor: p.valor }));
 
     return {
       chave: config.chave,
@@ -109,13 +109,13 @@ export default async function EconomiaPage() {
           {indicadores.map((ind) => {
             const registros = ind.registros || [];
             const ultimoPeriodo = registros.reduce(
-              (max: any, r: any) => (r.periodo > max ? r.periodo : max),
+              (max: number, r: IndicadorUf) => (r.periodo > max ? r.periodo : max),
               registros[0]?.periodo ?? 0
             );
             const itens = registros
-              .filter((r: any) => r.periodo === ultimoPeriodo)
-              .sort((a: any, b: any) => b.valor - a.valor)
-              .map((r: any) => ({ uf: SIGLA_POR_ESTADO[r.localidadeNome] ?? r.localidadeNome, valor: r.valor }));
+              .filter((r: IndicadorUf) => r.periodo === ultimoPeriodo)
+              .sort((a: IndicadorUf, b: IndicadorUf) => b.valor - a.valor)
+              .map((r: IndicadorUf) => ({ uf: SIGLA_POR_ESTADO[r.localidadeNome] ?? r.localidadeNome, valor: r.valor }));
 
             return (
               <div key={ind.chave} className="rounded-xl border border-neutral-200 p-4 dark:border-neutral-800">

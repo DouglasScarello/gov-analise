@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import SerieLineChart from "@/components/charts/SerieLineChart";
-import { listarSeriesEconomicas, listarIndicadoresUf } from "@/lib/api";
+import { listarSeriesEconomicas } from "@/lib/api";
 
 // Revalidate a cada 0 segundos (SSR dinâmico, sem cache)
 export const revalidate = 0;
@@ -257,19 +257,20 @@ export default async function IndicadorPage({ params }: { params: Promise<{ indi
   const config = INDICADORES[indicador];
 
   let dados: Array<{ data: string; valor: number }> = [];
+  // NOTA: a média histórica era calculada aqui e nunca exibida — a tela mostra
+  // só mínimo e máximo. Removida por ser código morto; se a intenção era
+  // mostrar os três, é decisão de produto, não de limpeza.
   let mín = 0,
-    máx = 0,
-    médio = 0;
+    máx = 0;
 
   try {
     const raw = await listarSeriesEconomicas(indicador);
-    dados = [...(raw || [])].reverse().map((p: any) => ({ data: p.data, valor: p.valor }));
+    dados = [...(raw || [])].reverse().map((p) => ({ data: p.data, valor: p.valor }));
 
     if (dados.length > 0) {
       const valores = dados.map((d) => d.valor);
       mín = Math.min(...valores);
       máx = Math.max(...valores);
-      médio = valores.reduce((a, b) => a + b, 0) / valores.length;
     }
   } catch {
     // Série não encontrada na API

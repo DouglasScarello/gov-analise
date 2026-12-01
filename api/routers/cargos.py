@@ -253,11 +253,25 @@ def detalhe_politico(nivel: str, id: str):
         if not pessoa:
             raise HTTPException(status_code=404, detail="Político não encontrado")
         sancoes = sancoes_candidatas(pessoa.get("nome_normalizado"))
+        # O caminho federal não devolvia `candidaturas`, mas o do TSE sim — e o
+        # tipo PoliticoCargoDetalhe do frontend declara o campo como
+        # obrigatório. Quem renderizasse um político federal por esta rota
+        # receberia undefined e quebraria no .map(). Achado pelo teste de
+        # contrato em tests/test_contrato_api_frontend.py, na primeira execução.
+        nome_norm = pessoa.get("nome_normalizado")
+        candidaturas = query(
+            "SELECT ANO_ELEICAO AS ano, DS_CARGO AS cargo, SG_UF AS uf, NM_UE AS municipio, "
+            "SG_PARTIDO AS partido, DS_SIT_TOT_TURNO AS situacao "
+            "FROM stg_tse_candidatos_geral WHERE nome_normalizado = ? OR nome_urna_normalizado = ? "
+            "ORDER BY ano DESC",
+            [nome_norm, nome_norm],
+        ) if nome_norm else []
         return {
             **pessoa,
             "nivel": "federal",
             "sancoesPossiveis": sancoes,
             "sancoesCriterio": SANCOES_CRITERIO,
+            "candidaturas": candidaturas,
         }
 
     if nivel in NIVEIS:
