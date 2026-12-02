@@ -176,7 +176,7 @@ def _listar_tse(
     cfg = NIVEIS.get(nivel)
     if cfg is None:
         raise HTTPException(
-            status_code=422,
+            status_code=400,
             detail="nivel deve ser: nacional, estadual ou municipal",
         )
     condicoes = [ELEITO]

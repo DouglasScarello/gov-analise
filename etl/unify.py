@@ -55,6 +55,24 @@ def unificar_pessoas_politicas(deputados: pd.DataFrame, senadores: pd.DataFrame)
         out = pd.merge(dep, sen, on="nome_normalizado", how="outer", suffixes=("", "_sen"))
         out["nome"] = out["nome"].fillna(out.pop("nome_sen"))
 
+    # Mesma armadilha já corrigida em unificar_contratos_publicos: com só uma
+    # das casas coletada, a tabela saía SEM as colunas da outra, e
+    # `api/routers/pessoas.py` seleciona senadoId/senadoPartido/senadoUf/
+    # senadoFoto por nome — virava 500 em warehouse parcial, que é o estado
+    # normal de quem acabou de clonar.
+    #
+    # O tipo importa tanto quanto a presença: coluna totalmente nula sem tipo
+    # é inferida como INTEGER pelo DuckDB, e comparar com texto estoura
+    # ConversionException em tempo de query.
+    for coluna, tipo in [
+        ("camaraId", "Int64"), ("camaraPartido", "string"),
+        ("camaraUf", "string"), ("camaraFoto", "string"),
+        ("senadoId", "string"), ("senadoPartido", "string"),
+        ("senadoUf", "string"), ("senadoFoto", "string"),
+    ]:
+        if coluna not in out.columns:
+            out[coluna] = pd.Series(pd.NA, index=out.index, dtype=tipo)
+
     out["casa"] = out.apply(
         lambda r: "Câmara e Senado" if pd.notna(r.get("camaraId")) and pd.notna(r.get("senadoId"))
         else ("Câmara" if pd.notna(r.get("camaraId")) else "Senado"),
