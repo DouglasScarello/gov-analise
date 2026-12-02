@@ -77,9 +77,29 @@ def collect_proposicoes(deputados: list[dict]) -> list[dict]:
     return registros
 
 
-def collect_all() -> dict:
+def collect_all(incluir_proposicoes: bool = True) -> dict:
+    """Coleta os três recursos que o warehouse espera desta fonte.
+
+    `collect_legislaturas` e `collect_proposicoes` existiam e nunca eram
+    chamadas aqui — as tabelas `stg_camara_legislaturas` e
+    `stg_camara_proposicoes` ficavam permanentemente vazias, sem erro nenhum.
+    É o modo de falha mais silencioso de um pipeline: o build avisa "0
+    registros" e isso se confunde com "a fonte não tinha dado hoje".
+
+    `incluir_proposicoes` existe porque esse recurso faz uma requisição por
+    deputado (513 chamadas) — útil poder pular num refresh rápido.
+    """
+    resultado = {}
+
     deputados = collect_deputados()
-    return {"deputados": len(deputados)}
+    resultado["deputados"] = len(deputados)
+
+    resultado["legislaturas"] = len(collect_legislaturas())
+
+    if incluir_proposicoes and deputados:
+        resultado["proposicoes"] = len(collect_proposicoes(deputados))
+
+    return resultado
 
 
 if __name__ == "__main__":

@@ -52,18 +52,38 @@ def _salvar_snapshot_parquet(recurso: str, registros: list[dict], inicio: dateti
     return arquivo
 
 
-def collect_candidatos(ano: int = ANO_ELEICAO, recurso: str = "candidatos") -> list[dict]:
+def nome_recurso(ano: int) -> str:
+    """Nome do recurso em disco para um ano de eleição.
+
+    O ano corrente (ANO_ELEICAO) fica SEM sufixo, como `candidatos`, e os
+    demais vão como `candidatos_<ano>`. Não é capricho: a API consulta
+    `stg_tse_candidatos` em três pontos de `api/routers/municipais.py`
+    (listagem, detalhe e municípios), e esse nome vem direto do recurso.
+    Sufixar o ano corrente renomearia a tabela e quebraria esses endpoints.
+
+    A convenção já existia implícita no `build_warehouse` — só estava
+    escrita num comentário, não no código. Agora é uma função, com teste.
+    """
+    return "candidatos" if ano == ANO_ELEICAO else f"candidatos_{ano}"
+
+
+def collect_candidatos(ano: int = ANO_ELEICAO, recurso: str | None = None) -> list[dict]:
     inicio = datetime.now(tz=timezone.utc)
     candidatos = get_candidatos(ano)
     if candidatos:
-        _salvar_snapshot_parquet(recurso, candidatos, inicio)
+        _salvar_snapshot_parquet(recurso or nome_recurso(ano), candidatos, inicio)
     return candidatos
 
 
 def collect_all(ano: int = ANO_ELEICAO) -> dict:
-    """Coleta candidatos do ano de eleição configurado. Retorna {recurso: total}."""
+    """Coleta candidatos de um ano de eleição. Retorna {recurso: total}.
+
+    Antes gravava sempre em `candidatos`, independente do `--ano` recebido —
+    então coletar 2018 sobrescrevia 2024 e as 14 tabelas históricas que o
+    `build_warehouse` espera nunca eram preenchidas.
+    """
     candidatos = collect_candidatos(ano)
-    return {"candidatos": len(candidatos)}
+    return {nome_recurso(ano): len(candidatos)}
 
 
 if __name__ == "__main__":

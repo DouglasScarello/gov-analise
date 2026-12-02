@@ -106,6 +106,15 @@ def collect_all(incluir_votacoes: bool = True, ano: int = None) -> dict:
     processos = collect_processos(ano=ano)
     resultado["processos"] = len(processos)
 
+    # `legislaturas` e `autorias` existiam como função e nunca eram chamadas
+    # aqui: as tabelas stg_senado_legislaturas e stg_senado_autorias ficavam
+    # vazias para sempre, e `proposicoes_legislativas` — que une autorias da
+    # Câmara com as do Senado — saía incompleta sem ninguém notar.
+    resultado["legislaturas"] = len(collect_legislaturas())
+
+    if senadores:
+        resultado["autorias"] = len(collect_autorias(senadores))
+
     if incluir_votacoes and senadores:
         votacoes = collect_votacoes(senadores)
         resultado["votacoes"] = len(votacoes)

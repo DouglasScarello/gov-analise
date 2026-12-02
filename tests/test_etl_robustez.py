@@ -172,3 +172,87 @@ def test_schema_de_contratos_nao_depende_de_quais_fontes_foram_coletadas():
     for nome, df in [("só compras", so_compras), ("só transparência", so_transp), ("ambos", ambos)]:
         faltando = CONTRATO_COLUNAS - set(df.columns)
         assert not faltando, f"{nome}: faltam colunas {faltando}"
+
+
+# ── nomenclatura dos recursos do TSE ─────────────────────────────────
+
+def test_recurso_do_tse_leva_o_ano_no_nome_exceto_o_corrente():
+    """Cada ano de eleição precisa de um arquivo próprio.
+
+    `collect_all` gravava SEMPRE em `candidatos`, ignorando o `--ano`: coletar
+    2018 sobrescrevia 2024, e as 14 tabelas históricas que o build_warehouse
+    espera nunca eram preenchidas.
+
+    A exceção do ano corrente é deliberada e está documentada em
+    `nome_recurso`: a API consulta `stg_tse_candidatos` em três pontos de
+    municipais.py, e sufixar o ano renomearia a tabela.
+    """
+    from modules.tse_tracker.collector import nome_recurso
+    from modules.tse_tracker.config import ANO_ELEICAO
+
+    assert nome_recurso(ANO_ELEICAO) == "candidatos"
+    for ano in (1994, 2002, 2018, 2020):
+        assert nome_recurso(ano) == f"candidatos_{ano}", f"ano {ano}"
+
+
+def test_todo_ano_que_o_warehouse_espera_tem_nome_derivavel():
+    """O build_warehouse e o coletor têm que concordar sobre os nomes.
+
+    Se o build espera `candidatos_1994` e o coletor grava outra coisa, a
+    tabela sai vazia sem ninguém notar — é o modo de falha mais silencioso
+    de um pipeline de dados.
+    """
+    from etl.build_warehouse import (ANOS_ELEICAO_GERAL,
+                                     ANOS_ELEICAO_MUNICIPAL, FONTES_PARQUET)
+    from modules.tse_tracker.collector import nome_recurso
+
+    esperados_pelo_build = {recurso for _, recurso, _ in FONTES_PARQUET}
+    produzidos = {nome_recurso(a) for a in ANOS_ELEICAO_GERAL + ANOS_ELEICAO_MUNICIPAL}
+    produzidos.add("candidatos")
+
+    orfaos = esperados_pelo_build - produzidos
+    assert not orfaos, (
+        f"O build espera recursos que o coletor nunca produz: {sorted(orfaos)}"
+    )
+
+
+def test_todo_recurso_json_que_o_build_espera_tem_coletor_que_o_produz():
+    """Fecha a mesma lacuna do TSE, agora nas fontes JSON.
+
+    Quatro funções de coleta existiam e nunca eram chamadas pelo `collect_all`
+    do seu módulo — camara/legislaturas, camara/proposicoes, senado/autorias
+    e senado/legislaturas. O build esperava essas tabelas, elas saíam com 0
+    registros, e "0" se confunde com "a fonte não tinha dado hoje".
+
+    O teste lê o CÓDIGO dos coletores procurando a chamada de `_salvar_snapshot`
+    com cada nome de recurso. Não é perfeito — é estático —, mas pega a falha
+    real: função de coleta órfã.
+    """
+    import inspect
+    from pathlib import Path
+
+    from etl.build_warehouse import FONTES_JSON
+
+    # Fontes que dependem de chave de API indisponível neste ambiente, e por
+    # isso não têm como ser exercitadas aqui.
+    SEM_CHAVE = {"datajud", "transparencia"}
+
+    faltando = []
+    for fonte, recurso, _ in FONTES_JSON:
+        if fonte in SEM_CHAVE:
+            continue
+        caminho = Path("modules") / f"{fonte}_tracker" / "collector.py"
+        if not caminho.exists():
+            faltando.append(f"{fonte}/{recurso} (sem módulo {caminho})")
+            continue
+        codigo = caminho.read_text(encoding="utf-8")
+        # o recurso precisa ser salvo em disco E alcançado pelo collect_all
+        corpo_collect_all = codigo.split("def collect_all")[-1].split("\nif __name__")[0]
+        salva = f'"{recurso}"' in codigo
+        alcancado = recurso in corpo_collect_all or f"collect_{recurso}" in corpo_collect_all
+        if not (salva and alcancado):
+            faltando.append(f"{fonte}/{recurso}")
+
+    assert not faltando, (
+        f"O build espera recursos que nenhum collect_all produz: {faltando}"
+    )
