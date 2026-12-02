@@ -26,6 +26,9 @@ não confundir "o dado diz X" com "o dado disponível diz X".
 | Sanções | — | precisa de `PORTAL_TRANSPARENCIA_API_KEY` |
 | Judicial | — | precisa de `DATAJUD_API_KEY` |
 
+**Ver [`FONTES.md`](FONTES.md)** — catálogo de TODAS as fontes de dado do
+governo brasileiro, por esfera, com o HTTP real de cada uma.
+
 **Ver [`PLANO_COBERTURA.md`](PLANO_COBERTURA.md)** — mapa das fontes com cada
 endpoint sondado (código HTTP real, não documentação), ordem de prioridade e
 o que não é alcançável por dado aberto.
