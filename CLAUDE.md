@@ -26,8 +26,9 @@ não confundir "o dado diz X" com "o dado disponível diz X".
 | Sanções | — | precisa de `PORTAL_TRANSPARENCIA_API_KEY` |
 | Judicial | — | precisa de `DATAJUD_API_KEY` |
 
-Quando for ampliar a cobertura, começar pelo que já tem fonte aberta e falta
-só coletor: votações da Câmara, CEAP no warehouse, e a janela do PNCP.
+**Ver [`PLANO_COBERTURA.md`](PLANO_COBERTURA.md)** — mapa das fontes com cada
+endpoint sondado (código HTTP real, não documentação), ordem de prioridade e
+o que não é alcançável por dado aberto.
 
 ## Stack
 
