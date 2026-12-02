@@ -26,6 +26,9 @@ não confundir "o dado diz X" com "o dado disponível diz X".
 | Sanções | — | precisa de `PORTAL_TRANSPARENCIA_API_KEY` |
 | Judicial | — | precisa de `DATAJUD_API_KEY` |
 
+**Ver [`ROADMAP.md`](ROADMAP.md)** — o plano completo: 8 blocos, ~45 itens,
+tudo que da pra puxar do governo brasileiro, com ordem sugerida.
+
 **Ver [`FONTES.md`](FONTES.md)** — catálogo de TODAS as fontes de dado do
 governo brasileiro, por esfera, com o HTTP real de cada uma.
 
